@@ -1,0 +1,50 @@
+name: Supply chain (scheduled)
+
+# New vulnerability advisories and upstream image rebuilds appear without any commit
+# to this repository, so check regularly. A failed run means "look at this".
+# (GitHub only runs schedules on the default branch, and pauses them after 60 days
+# without repository activity; use "Run workflow" to trigger one by hand.)
+on:
+  schedule:
+    - cron: "43 5 * * *" # every day at 05:43 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: make audit (known vulnerabilities in the pinned dependencies)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: make audit
+        run: make audit
+
+  images:
+    name: make images-check (pinned image digests vs. Docker Hub)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: make images-check
+        run: make images-check

@@ -38,6 +38,12 @@ docker-compose up api
 `make help` lists everything: `make up`, `make test`, `make test-integration`, `make audit`,
 `make images-check`, `make check`. Images and Python dependencies are pinned (see README); keep them pinned.
 
+### CI
+
+`.github/workflows/ci.yml` runs `make check` on every push/PR (Python 3.11 + 3.12); `supply-chain.yml` runs
+`make audit` and `make images-check` daily. Keep actions pinned to commit SHAs and permissions read-only
+(`tests/unit/test_workflows.py` enforces it). `make check` must stay free of secrets and Docker.
+
 ### Testing
 
 ```bash

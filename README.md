@@ -208,6 +208,28 @@ Note that ClamAV *signatures* are not part of the image: `freshclam` updates the
 `clamav_data` volume, so pinning only freezes the scanning engine. A unit test fails if any image reference
 is left unpinned.
 
+## Continuous integration
+
+GitHub Actions workflows in `.github/workflows/`:
+
+| Workflow | Runs | What |
+|---|---|---|
+| `ci.yml` | every push and pull request | `make check` on Python 3.11 and 3.12 (the API and frontend image versions): unit tests, `pip-audit`, image-pin check |
+| `supply-chain.yml` | daily 05:43 UTC, and by hand ("Run workflow") | `make audit` and `make images-check` as separate jobs |
+
+Why the scheduled run exists: new vulnerability advisories and upstream image rebuilds appear without any
+commit here. A red scheduled run means *look at this* (update the pin, see "Pinned images and dependencies").
+Because `make check` includes the audit, a newly published advisory can also turn a push build red.
+
+Notes:
+- CI needs no secrets and no running stack: it never reads `.env`, and the integration tests (which need the
+  Docker stack) stay a local `make test-integration`.
+- The workflows are least-privilege (`contents: read`), run on a pinned runner image, and every action is pinned
+  to a commit SHA with its version in a comment. A unit test fails if any of that is loosened. Pinned actions do not
+  update themselves: bump the SHA (and comment) together, or let Dependabot do it.
+- GitHub only runs schedules on the default branch and pauses them after 60 days without repository activity.
+- Workflow failures from a schedule are e-mailed to whoever last edited the schedule; watch the Actions tab.
+
 ## Running the Tests
 
 ```bash
