@@ -28,7 +28,8 @@ services:
 
   # S3-compatible object storage (replaces MinIO, which is archived/AGPL)
   rustfs:
-    # rustfs 1.0.7. Update: edit tag + digest together, then `make images-check`, `make up`, `make test-all`.
+    # Pinned to version + digest; updates come as Dependabot PRs (or edit both together). Before merging an
+    # image update run `make up` and `make test-all`: CI does not start the containers.
     image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     ports:
       - "${S3_BIND:-127.0.0.1}:9020:9000"
@@ -46,7 +47,7 @@ services:
   # Scan state. Internal only (not published). Append-only file on a volume so
   # scan results and stats survive restarts and container re-creation.
   redis:
-    # redis 8.12.0 (alpine)
+    # Scan state and rate-limit counters (pinned version + digest, see the note on the storage image).
     image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
     volumes:
@@ -62,7 +63,7 @@ services:
   # start, keeps it fresh with freshclam (daemon, 1 check per hour by default)
   # and runs clamd on TCP 3310. Settings are passed as CLAMD_CONF_* variables.
   clamav:
-    # ClamAV 1.5.5 engine. Signatures are NOT part of the image: freshclam keeps them current in the
+    # ClamAV engine (pinned version + digest). Signatures are NOT part of the image: freshclam keeps them current in the
     # clamav_data volume, so pinning only freezes the scanning engine (bump it for engine security fixes).
     image: clamav/clamav-debian:1.5.5@sha256:85f35b3eee903dbd96c5ca250c5aa13d230d97987c0f876f7d46f001f9414239
     environment:

@@ -204,6 +204,27 @@ run `make images-check` and `make audit` regularly. To update an image:
 2. Edit the tag and digest together in `docker-compose.yml` / the `Dockerfile`.
 3. `make up`, then `make test-all`. Roll back by restoring the old tag + digest.
 
+### Update PRs (Dependabot)
+
+`.github/dependabot.yml` opens pull requests weekly (Mondays, 06:00 Europe/Berlin) so the pins move on purpose
+instead of rotting:
+
+| Ecosystem | Covers | PRs |
+|---|---|---|
+| `github-actions` | the SHA-pinned actions in `.github/workflows` (SHA and `# vX.Y.Z` comment together) | one per action |
+| `docker` | the two `Dockerfile` base images | patch releases only: Python stays on 3.11 (API) / 3.12 (frontend) until you choose to move |
+| `docker-compose` | redis, rustfs and clamav in `docker-compose.yml` (tag and digest together) | one per image |
+| `pip` | `api/requirements.txt` and `frontend/requirements.txt` | all minor/patch bumps in **one** PR per file (the packages are interlocked); majors separately |
+
+New releases wait **7 days** (`cooldown`) before being proposed, which gives the community time to notice a
+compromised release. Security fixes are not delayed.
+
+**Before merging a PR:** for `github-actions` and `pip` the CI run is a meaningful check. For `docker` and
+`docker-compose` it is **not**, because CI does not start the containers: check out the branch and run
+`make up && make test-all` first. `tests/requirements.txt` (pytest, httpx, requests) is deliberately unpinned
+and not covered. A unit test fails if a new Dockerfile, pinned requirements file or compose image is added
+without Dependabot coverage. In the repository settings, also enable *Dependabot alerts* and *security updates*.
+
 Note that ClamAV *signatures* are not part of the image: `freshclam` updates them continuously in the
 `clamav_data` volume, so pinning only freezes the scanning engine. A unit test fails if any image reference
 is left unpinned.

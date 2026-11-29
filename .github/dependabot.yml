@@ -1,0 +1,108 @@
+# Dependabot version updates. Everything in this repo is pinned (commit SHAs for actions,
+# version + digest for images, exact versions for Python packages), so nothing updates by
+# itself: these PRs are how the pins move. Security alerts/updates are separate (repo settings).
+#
+# Before merging:
+#   - github-actions / pip: the CI run on the PR is a meaningful check (unit tests, audit, pins).
+#   - docker / docker-compose: CI does NOT start the containers. Check out the PR branch and run
+#     `make up && make test-all` first.
+version: 2
+
+updates:
+  # --- GitHub Actions: the SHA-pinned `uses:` lines (the "# vX.Y.Z" comment is updated too) ---
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
+
+  # --- Dockerfile base images (python:<version>-slim@sha256:...) ---
+  # Stay on the Python line each image uses (API 3.11, frontend 3.12): take patch releases
+  # automatically, decide on a new minor/major Python deliberately.
+  - package-ecosystem: "docker"
+    directory: "/api"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    commit-message:
+      prefix: "docker(api)"
+
+  - package-ecosystem: "docker"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    commit-message:
+      prefix: "docker(frontend)"
+
+  # --- docker-compose.yml service images: redis, rustfs, clamav (version + digest) ---
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "docker(compose)"
+
+  # --- Python requirements: fully pinned (direct + transitive), one PR for all minor/patch bumps ---
+  # The packages are interlocked (FastAPI/Starlette/Pydantic ...), so they should move together;
+  # majors get their own PR. Python 3.11/3.12 compatibility is checked by the CI matrix.
+  - package-ecosystem: "pip"
+    directory: "/api"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      api-minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "pip(api)"
+
+  - package-ecosystem: "pip"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Europe/Berlin"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      frontend-minor-and-patch:
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "pip(frontend)"

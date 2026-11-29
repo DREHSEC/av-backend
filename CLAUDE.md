@@ -44,6 +44,12 @@ docker-compose up api
 `make audit` and `make images-check` daily. Keep actions pinned to commit SHAs and permissions read-only
 (`tests/unit/test_workflows.py` enforces it). `make check` must stay free of secrets and Docker.
 
+### Dependabot
+
+`.github/dependabot.yml` keeps the pins (actions, Docker images, Python requirements) moving via weekly PRs.
+Every Dockerfile, pinned requirements file and compose file with images must have an entry
+(`tests/unit/test_dependabot.py` enforces it). Container-image PRs are not covered by CI: run `make up && make test-all`.
+
 ### Testing
 
 ```bash
