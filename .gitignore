@@ -1,0 +1,21 @@
+.env
+*.env
+!.env.example
+venv/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.bak
+*.zip
+!tests/test.zip
+
+# Kept local on purpose (never commit):
+# - production-like / very large fixtures (the CSV holds vehicle data; GitHub also rejects files > 100 MB)
+tests/test_files/*.csv
+# - plain EICAR test files: endpoint antivirus quarantines them on clone. `make eicar` writes tests/eicar.txt
+tests/eicar.txt
+tests/test_files/eicar.txt
+# - old scaffolding notes
+chat.txt
+project_structure.txt

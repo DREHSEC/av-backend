@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="scan-container">
+    <form action="{{ url_for('scan') }}" method="post" enctype="multipart/form-data">
+        <h2>Start Scan</h2>
+        
+        <div class="upload-box">
+            <input type="file" name="file" id="file-input" multiple>
+            <label for="file-input" class="file-label">
+                <div id="file-name">Select Files</div>
+            </label>
+            <button type="submit" class="scan-button">
+                <img src="{{ url_for('static', filename='css/scan-icon.svg') }}" alt="Scan" class="scan-icon">
+            </button>
+        </div>
+        
+        <div class="options-container">
+            <div class="exclude-files">
+                <h3>Exclude Files</h3>
+                <div class="checkbox-group">
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="exclude-jpg" name="exclude" value="jpg">
+                        <label for="exclude-jpg">.jpg</label>
+                    </div>
+                    <div class="checkbox-item">
+                        <input type="checkbox" id="exclude-png" name="exclude" value="png">
+                        <label for="exclude-png">.png</label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="file-size">
+                <h3>File Size</h3>
+                <div class="slider-container">
+                    <div class="slider-value" id="size-value">200 MB</div>
+                    <input type="range" name="file_size" id="file-size" min="10" max="500" value="200" step="10">
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Update file name display when files are selected
+    document.getElementById('file-input').addEventListener('change', function(e) {
+        const fileCount = this.files.length;
+        const fileNameElement = document.getElementById('file-name');
+        
+        if (fileCount === 0) {
+            fileNameElement.textContent = 'Select Files';
+        } else if (fileCount === 1) {
+            fileNameElement.textContent = this.files[0].name;
+        } else {
+            fileNameElement.textContent = `${fileCount} files selected`;
+        }
+    });
+    
+    // Update size value display when slider changes
+    document.getElementById('file-size').addEventListener('input', function() {
+        document.getElementById('size-value').textContent = this.value + ' MB';
+    });
+</script>
+{% endblock %}

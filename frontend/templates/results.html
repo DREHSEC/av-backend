@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+
+{% block extra_head %}
+<meta http-equiv="refresh" content="5" id="auto-refresh">
+{% endblock %}
+
+{% block content %}
+<div class="results-container">
+    <h2>Scan Results</h2>
+    
+    <div class="scan-status">
+        <div class="spinner" id="loading-spinner"></div>
+        <div id="status-message">Checking scan status...</div>
+    </div>
+    
+    <div id="results-content" style="display:none;">
+        <div class="summary-container">
+            <div class="summary-item">
+                <div class="summary-label">Total Files</div>
+                <div class="summary-value" id="total-files">-</div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Infected Files</div>
+                <div class="summary-value" id="infected-files">-</div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Started</div>
+                <div class="summary-value" id="started-at">-</div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Completed</div>
+                <div class="summary-value" id="completed-at">-</div>
+            </div>
+        </div>
+        
+        <div class="results-table-container">
+            <table class="results-table">
+                <thead>
+                    <tr>
+                        <th>Filename</th>
+                        <th>Status</th>
+                        <th>Threat</th>
+                        <th>Scan Time</th>
+                    </tr>
+                </thead>
+                <tbody id="results-table-body">
+                    <!-- Results will be populated here via JavaScript -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <div class="actions">
+        <a href="{{ url_for('clear') }}" class="btn btn-primary">New Scan</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const scanId = "{{ scan_id }}";
+    let pollInterval;
+    let isCompleted = false;
+    
+    // Format date string for display
+    function formatDate(dateString) {
+        if (!dateString) return '-';
+        const date = new Date(dateString);
+        return date.toLocaleString();
+    }
+    
+    // Check scan status
+    function checkScanStatus() {
+        fetch(`/api/scan-status/${scanId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'error') {
+                    document.getElementById('status-message').textContent = 'Error: ' + data.message;
+                    clearInterval(pollInterval);
+                    document.getElementById('loading-spinner').style.display = 'none';
+                    return;
+                }
+                
+                const statusMessage = document.getElementById('status-message');
+                
+                if (data.status === 'completed' || data.status === 'failed') {
+                    // Stop polling and refreshing once completed
+                    if (!isCompleted) {
+                        isCompleted = true;
+                        clearInterval(pollInterval);
+                        const refreshMeta = document.getElementById('auto-refresh');
+                        if (refreshMeta) {
+                            refreshMeta.remove();
+                        }
+                        
+                        // Hide spinner
+                        document.getElementById('loading-spinner').style.display = 'none';
+                    }
+                    
+                    // Show results section
+                    document.getElementById('results-content').style.display = 'block';
+                    
+                    if (data.status === 'completed') {
+                        statusMessage.textContent = 'Scan completed';
+                        statusMessage.className = 'status-completed';
+                        
+                        // Fill summary data
+                        document.getElementById('total-files').textContent = data.total_files || 0;
+                        document.getElementById('infected-files').textContent = data.infected_files || 0;
+                        document.getElementById('started-at').textContent = formatDate(data.started_at);
+                        document.getElementById('completed-at').textContent = formatDate(data.completed_at);
+                        
+                        // Clear existing table rows
+                        const tableBody = document.getElementById('results-table-body');
+                        tableBody.innerHTML = '';
+                        
+                        // Add result rows
+                        if (data.results && data.results.length > 0) {
+                            data.results.forEach(result => {
+                                const row = document.createElement('tr');
+                                
+                                // Filename cell
+                                const filenameCell = document.createElement('td');
+                                filenameCell.textContent = result.filename;
+                                row.appendChild(filenameCell);
+                                
+                                // Status cell
+                                const statusCell = document.createElement('td');
+                                statusCell.textContent = result.is_malicious ? 'Infected' : 'Clean';
+                                statusCell.className = result.is_malicious ? 'status-infected' : 'status-clean';
+                                row.appendChild(statusCell);
+                                
+                                // Threat cell
+                                const threatCell = document.createElement('td');
+                                threatCell.textContent = result.threat_name || '-';
+                                row.appendChild(threatCell);
+                                
+                                // Scan time cell
+                                const timeCell = document.createElement('td');
+                                timeCell.textContent = formatDate(result.scan_time);
+                                row.appendChild(timeCell);
+                                
+                                tableBody.appendChild(row);
+                            });
+                        } else {
+                            // No results
+                            const row = document.createElement('tr');
+                            const cell = document.createElement('td');
+                            cell.colSpan = 4;
+                            cell.textContent = 'No files were scanned';
+                            row.appendChild(cell);
+                            tableBody.appendChild(row);
+                        }
+                    } else {
+                        // Failed scan
+                        statusMessage.textContent = 'Scan failed';
+                        statusMessage.className = 'status-failed';
+                    }
+                } else if (data.status === 'pending' || data.status === 'scanning') {
+                    statusMessage.textContent = 'Scan in progress...';
+                } else {
+                    statusMessage.textContent = 'Unknown status: ' + data.status;
+                }
+            })
+            .catch(error => {
+                console.error('Error fetching scan status:', error);
+                document.getElementById('status-message').textContent = 'Error checking scan status';
+            });
+    }
+    
+    // Check status immediately and then set up polling
+    document.addEventListener('DOMContentLoaded', function() {
+        checkScanStatus();
+        pollInterval = setInterval(checkScanStatus, 2000);
+    });
+</script>
+{% endblock %}

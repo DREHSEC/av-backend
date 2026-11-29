@@ -1,0 +1,86 @@
+services:
+  api:
+    build: ./api
+    ports:
+      - "8000:8000"
+    environment:
+      - MINIO_HOST=rustfs:9000
+      - MINIO_ACCESS_KEY=${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY in .env}
+      - MINIO_SECRET_KEY=${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY in .env}
+      - MINIO_EXTERNAL_ENDPOINT=${MINIO_EXTERNAL_ENDPOINT:-http://localhost:9020}
+      - REDIS_HOST=redis
+      - API_KEY=${API_KEY:?set API_KEY in .env}
+      - EXPECTED_ZIP_PASSWORD=${ZIP_PASSWORD:?set ZIP_PASSWORD in .env}
+      # Rate limiting (per client IP). See README. Defaults shown.
+      - RATE_LIMIT_ENABLED=${RATE_LIMIT_ENABLED:-true}
+      - RATE_LIMIT_SECONDS=${RATE_LIMIT_SECONDS:-60}
+      - RATE_LIMIT_TIMES=${RATE_LIMIT_TIMES:-600}
+      - RATE_LIMIT_SCAN_TIMES=${RATE_LIMIT_SCAN_TIMES:-60}
+      - RATE_LIMIT_AUTH_FAILURES=${RATE_LIMIT_AUTH_FAILURES:-10}
+      - RATE_LIMIT_TRUST_FORWARDED=${RATE_LIMIT_TRUST_FORWARDED:-false}
+    depends_on:
+      rustfs:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      clamav:
+        condition: service_healthy
+
+  # S3-compatible object storage (replaces MinIO, which is archived/AGPL)
+  rustfs:
+    # rustfs 1.0.7. Update: edit tag + digest together, then `make images-check`, `make up`, `make test-all`.
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+    ports:
+      - "${S3_BIND:-127.0.0.1}:9020:9000"
+      - "${S3_BIND:-127.0.0.1}:9021:9001"
+    environment:
+      - RUSTFS_ACCESS_KEY=${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY in .env}
+      - RUSTFS_SECRET_KEY=${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY in .env}
+      - RUSTFS_ADDRESS=:9000
+      - RUSTFS_CONSOLE_ADDRESS=:9001
+      - RUSTFS_CONSOLE_ENABLE=true
+    command: /data
+    volumes:
+      - rustfs_data:/data
+
+  # Scan state. Internal only (not published). Append-only file on a volume so
+  # scan results and stats survive restarts and container re-creation.
+  redis:
+    # redis 8.12.0 (alpine)
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Uses the image's own init: it downloads the signature database on first
+  # start, keeps it fresh with freshclam (daemon, 1 check per hour by default)
+  # and runs clamd on TCP 3310. Settings are passed as CLAMD_CONF_* variables.
+  clamav:
+    # ClamAV 1.5.5 engine. Signatures are NOT part of the image: freshclam keeps them current in the
+    # clamav_data volume, so pinning only freezes the scanning engine (bump it for engine security fixes).
+    image: clamav/clamav-debian:1.5.5@sha256:85f35b3eee903dbd96c5ca250c5aa13d230d97987c0f876f7d46f001f9414239
+    environment:
+      - CLAMD_CONF_MaxThreads=4
+      - CLAMD_CONF_StreamMaxLength=200M
+      - CLAMD_CONF_MaxFileSize=200M
+      - FRESHCLAM_CHECKS=12      # signature update checks per day
+    volumes:
+      - clamav_data:/var/lib/clamav
+    restart: always
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]   # PING -> PONG on port 3310
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 300s               # first start downloads ~200 MB of signatures
+
+volumes:
+  redis_data:
+  rustfs_data:
+  clamav_data:

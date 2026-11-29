@@ -1,0 +1,6 @@
+# Test dependencies. Install into a venv OUTSIDE the project tree, e.g.:
+#   python3 -m venv /tmp/av_test_venv && /tmp/av_test_venv/bin/pip install -r tests/requirements.txt
+-r ../api/requirements.txt
+pytest
+httpx
+requests

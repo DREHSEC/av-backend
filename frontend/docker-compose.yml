@@ -1,0 +1,27 @@
+services:
+  frontend:
+    build:
+      context: .
+    container_name: usb-scanner-frontend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_SECRET_KEY=${FLASK_SECRET_KEY:?set FLASK_SECRET_KEY in frontend/.env}
+      - API_URL=http://api:8000
+      - API_KEY=${API_KEY:?set API_KEY in frontend/.env}
+      - ZIP_PASSWORD=${ZIP_PASSWORD:?set ZIP_PASSWORD in frontend/.env}
+      - UPLOAD_FOLDER=/tmp/uploads
+      - MAX_CONTENT_LENGTH=209715200
+    volumes:
+      - frontend_uploads:/tmp/uploads
+    networks:
+      - scanner-network
+
+networks:
+  scanner-network:
+    name: av-backend_default
+    external: true
+
+volumes:
+  frontend_uploads:
