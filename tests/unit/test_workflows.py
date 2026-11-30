@@ -92,3 +92,58 @@ def test_make_check_needs_no_secrets_or_running_stack():
     assert "env-check" not in check and "integration" not in check and "up" not in check.split(":")[1].split()
     audit_rule = re.search(r"^audit:.*$", MAKEFILE, re.M).group(0)
     assert "env-check" not in audit_rule
+
+
+# ---- the documented workflow must match CI (the ruleset itself lives in GitHub settings) ----
+
+def required_check_names():
+    """Check names as GitHub reports them: the job `name:` template filled in per matrix entry."""
+    ci = "\n".join(code_lines(TEXT["ci.yml"]))
+    found = re.search(r"^\s+name:\s*(make check \(Python \$\{\{ matrix\.python \}\}\))\s*$", ci, re.M)
+    assert found, ("ci.yml's job name no longer matches 'make check (Python ${{ matrix.python }})'. The required "
+                   "status-check names in the GitHub ruleset and in the README/CLAUDE.md must change with it.")
+    matrix = re.search(r"python:\s*\[([^\]]*)\]", ci)
+    assert matrix, "could not find the Python matrix in ci.yml"
+    template, versions = found.group(1), re.findall(r'"(\d+\.\d+)"', matrix.group(1))
+    assert versions, "could not read the Python matrix from ci.yml"
+    return [template.replace("${{ matrix.python }}", v) for v in versions]
+
+
+def test_required_check_names_are_derived_correctly():
+    assert required_check_names() == ["make check (Python 3.11)", "make check (Python 3.12)"]
+
+
+@pytest.mark.parametrize("doc", ["README.md", "CLAUDE.md"])
+def test_docs_list_every_required_check_name_from_ci_yml(doc):
+    """If the job name or the Python matrix changes, the ruleset AND these docs must change with it."""
+    text = (ROOT / doc).read_text()
+    for name in required_check_names():
+        assert name in text, f"{doc} does not mention the required check `{name}` (see 'Development workflow')"
+
+
+def test_readme_documents_the_pull_request_workflow():
+    text = (ROOT / "README.md").read_text()
+    assert "## Development workflow" in text
+    for needed in ("git push -u origin HEAD", "gh pr create", "gh pr checks", "gh pr merge", "make check", "GH013"):
+        assert needed in text, f"README workflow section lacks `{needed}`"
+
+
+def test_claude_md_tells_agents_never_to_push_to_main():
+    text = (ROOT / "CLAUDE.md").read_text()
+    assert "### Workflow: `main` is protected" in text
+    assert "Never push to `main`" in text and "bypass" in text
+
+
+@pytest.mark.parametrize("doc", ["README.md", "CLAUDE.md", "frontend/README.md"])
+def test_public_docs_contain_no_internal_identifiers(doc):
+    """The repository is public: no enterprise hostnames, local paths or personal e-mail addresses in the docs.
+    (Deliberately generic: this test must not itself name any organisation or person.)"""
+    text = (ROOT / doc).read_text()
+    patterns = {
+        "enterprise GitHub hostname": r"[\w-]+\.ghe\.com",
+        "local home path": r"/Users/\w|/home/\w|[A-Za-z]:\\Users\\",
+        "synced-folder path": r"OneDrive|Dropbox|iCloud",
+        "e-mail address": r"[\w.+-]+@(?!example\.(com|org)\b)[\w-]+\.[\w.-]+",
+    }
+    hits = {label: sorted(set(re.findall(rx, text))) for label, rx in patterns.items() if re.search(rx, text)}
+    assert not hits, f"{doc} mentions internal/personal identifiers: {hits}"

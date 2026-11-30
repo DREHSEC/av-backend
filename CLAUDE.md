@@ -44,6 +44,26 @@ docker-compose up api
 `make audit` and `make images-check` daily. Keep actions pinned to commit SHAs and permissions read-only
 (`tests/unit/test_workflows.py` enforces it). `make check` must stay free of secrets and Docker.
 
+### Workflow: `main` is protected
+
+Direct pushes to `main` are rejected (repository ruleset; see README, "Development workflow"). Changes land
+through a branch and a pull request whose required checks pass:
+
+1. `git switch -c <type>/<topic>` from an up-to-date `main` (`feat/`, `fix/`, `docs/`, `chore/`).
+2. Run `make check` before pushing (for image or compose changes also `make up && make test-all`: CI does not
+   start containers).
+3. `git push -u origin HEAD`, then `gh pr create --fill` and `gh pr checks --watch`.
+4. Merge only when the user asks you to (`gh pr merge --squash`); the head branch is deleted automatically.
+
+Rules for agents:
+- Never push to `main` and never try to bypass the ruleset. Only commit, push or open a pull request when asked.
+- The required checks are `make check (Python 3.11)` and `make check (Python 3.12)`. If you rename the CI job or
+  change the Python matrix in `ci.yml`, the ruleset must change too (it is a GitHub setting, not a file), and the
+  names in the README table must match; `tests/unit/test_workflows.py` enforces the latter.
+- Do not change repository settings or the ruleset unless explicitly asked.
+- `gh` obeys the `GH_HOST` environment variable. If it is set to another host, prefix `gh` commands with
+  `GH_HOST=github.com` (otherwise they fail with "none of the git remotes ... correspond to the GH_HOST").
+
 ### Dependabot
 
 `.github/dependabot.yml` keeps the pins (actions, Docker images, Python requirements) moving via weekly PRs.
