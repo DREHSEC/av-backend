@@ -251,6 +251,80 @@ Notes:
 - GitHub only runs schedules on the default branch and pauses them after 60 days without repository activity.
 - Workflow failures from a schedule are e-mailed to whoever last edited the schedule; watch the Actions tab.
 
+## Development workflow: branch, pull request, CI, merge
+
+`main` is protected by a repository ruleset: **nothing is pushed to `main` directly**. Every change lands through a
+pull request whose CI checks have passed. A direct push is rejected:
+
+```
+error: GH013: Repository rule violations found for refs/heads/main.
+- 2 of 2 required status checks are expected.
+ ! [remote rejected] ... -> main (push declined due to repository rule violations)
+```
+
+### Making a change
+
+```bash
+git switch main && git pull                  # start from the current main
+git switch -c fix/short-description          # one branch per change (feat/, fix/, docs/, chore/)
+
+# ... edit ...
+make check                                   # what CI runs: unit tests, pip-audit, image pins
+git add <files> && git commit                # .env files are gitignored; never add secrets
+git push -u origin HEAD                      # pushing a branch is allowed; only main is protected
+
+gh pr create --fill                          # or open the link git prints after the push
+gh pr checks --watch                         # wait for the required checks
+gh pr merge --squash                         # when green; the branch is deleted automatically
+git switch main && git pull
+```
+
+`gh` takes its host from the `GH_HOST` environment variable when that is set. If it points at a different host
+(for example a company GitHub Enterprise server), these commands fail with *none of the git remotes ... correspond
+to the GH_HOST environment variable*: prefix them with `GH_HOST=github.com`, or unset the variable for this repository.
+Squash merge keeps one commit per pull request; merge commits and rebase merges are also allowed.
+
+### What the pull request must pass
+
+| Required check (from `ci.yml`) | What it is |
+|---|---|
+| `make check (Python 3.11)` | unit tests, `pip-audit`, image-pin check on the API's Python version |
+| `make check (Python 3.12)` | the same on the frontend's Python version |
+
+- The checks run on every pull request, **including documentation-only ones** (there is no path filtering).
+- They must be green to merge. The branch does *not* have to be up to date with `main` first.
+- Container-image updates need more than CI: it does not start the containers. Run `make up && make test-all`
+  on the branch before merging an image bump (this is what the Dependabot section above means).
+- Dependabot's pull requests follow the same flow. Nothing is auto-merged.
+
+### What is *not* enforced
+
+- No review is required, so you can merge your own pull request once the checks pass.
+- There is no bypass: not even the repository admin can push to `main` directly. An admin can still edit or
+  disable the ruleset (Settings, Rules) in an emergency.
+- Force-pushing or deleting `main` is not blocked by the ruleset (adding the `non_fast_forward` and `deletion`
+  rules would close that gap).
+
+### If you change CI
+
+The required check names above are stored in the ruleset, not in this repository. If you **rename the job, change
+its name template or change the Python matrix**, the old names stay "expected" forever and every pull request
+shows *"Expected - Waiting for status to be reported"*. Update the ruleset (Settings, Rules, Rulesets, *main:
+require CI checks*) in the same change, and update the table above. A unit test fails if this table and `ci.yml`
+disagree.
+
+### Repository settings behind this workflow
+
+These live in GitHub, not in the code, so a fork or a re-created repository needs them set again:
+
+| Setting | Value |
+|---|---|
+| Ruleset *main: require CI checks* | active on `main`, no bypass; requires the two checks above (from the GitHub Actions app only) |
+| Require actions to be pinned to a commit SHA | on (all workflows already comply; a new unpinned action fails its run) |
+| Automatically delete head branches | on |
+| Dependabot alerts and security updates | on |
+| Secret scanning and push protection | on |
+
 ## Running the Tests
 
 ```bash
