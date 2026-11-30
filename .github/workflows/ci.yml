@@ -1,8 +1,11 @@
 name: CI
 
-# Runs on every push and on pull requests (also from forks, which get a read-only token).
+# Runs on pull requests (also from forks, which get a read-only token) and on pushes to main, i.e. after a
+# merge. Pushes to other branches are not built on their own: the pull_request run already covers them, and
+# building both ran every check twice per pull request. (A branch without a pull request gets no CI.)
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

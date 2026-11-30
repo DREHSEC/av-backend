@@ -40,7 +40,8 @@ docker-compose up api
 
 ### CI
 
-`.github/workflows/ci.yml` runs `make check` on every push/PR (Python 3.11 + 3.12); `supply-chain.yml` runs
+`.github/workflows/ci.yml` runs `make check` on every pull request and on pushes to `main` (Python 3.11 + 3.12; a branch
+without a pull request gets no CI, so run `make check` before pushing); `supply-chain.yml` runs
 `make audit` and `make images-check` daily. Keep actions pinned to commit SHAs and permissions read-only
 (`tests/unit/test_workflows.py` enforces it). `make check` must stay free of secrets and Docker.
 

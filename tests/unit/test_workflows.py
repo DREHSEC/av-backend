@@ -61,12 +61,67 @@ def test_checkout_does_not_keep_credentials(name):
     assert checkouts and all("persist-credentials: false" in c for c in checkouts)
 
 
-def test_ci_runs_make_check_on_push_and_pull_request_on_both_python_versions():
+def ci_triggers():
+    """(branches pushes are limited to or None if unfiltered/absent, has pull_request, has workflow_dispatch)."""
     ci = "\n".join(code_lines(TEXT["ci.yml"]))
-    assert re.search(r"^on:\s*\n\s+push:", ci, re.M) and "pull_request:" in ci
+    on = re.search(r"^on:\s*\n((?:[ \t]+.*\n|\n)+)", ci + "\n", re.M)
+    assert on, "ci.yml has no `on:` block"
+    block = on.group(1)
+    push = re.search(r"^  push:\s*\n(?:[ ]{4,}\S.*\n)*", block, re.M)      # the lines indented below `push:`
+    branches = None
+    if push:
+        inline = re.search(r"branches:\s*\[([^\]]*)\]", push.group(0))
+        listed = re.search(r"branches:[ \t]*\n((?:[ \t]+-[ \t]*\S+[ \t]*\n?)+)", push.group(0))
+        if inline:
+            branches = [b.strip().strip("\"'") for b in inline.group(1).split(",") if b.strip()]
+        elif listed:
+            branches = [l.strip()[1:].strip().strip("\"'") for l in listed.group(1).splitlines() if l.strip()]
+    return branches, bool(re.search(r"^  pull_request:", block, re.M)), bool(re.search(r"^  workflow_dispatch:", block, re.M))
+
+
+def test_ci_runs_make_check_on_both_python_versions():
+    ci = "\n".join(code_lines(TEXT["ci.yml"]))
     assert re.search(r"run:\s*make check\s*$", ci, re.M)
     assert '"3.11"' in ci and '"3.12"' in ci          # the API and frontend image versions
     assert "cancel-in-progress: true" in ci
+
+
+def test_push_trigger_is_restricted_to_main_and_pull_requests_are_built():
+    """An unfiltered `push:` plus `pull_request:` runs every check twice per pull request."""
+    branches, has_pr, has_dispatch = ci_triggers()
+    assert branches == ["main"], f"push must be limited to `branches: [main]`, got {branches}"
+    assert has_pr, "pull requests must be built (the required checks come from the pull_request run)"
+    assert has_dispatch
+
+
+@pytest.mark.parametrize("scenario,event,branch,expected_runs", [
+    ("commits pushed to a feature branch (no PR yet)", "push", "docs/x", 0),
+    ("pull request opened or updated",                 "pull_request", "docs/x", 1),
+    ("a push to a branch that HAS an open PR: the PR run covers it, the push adds none", "push", "docs/x", 0),
+    ("merge: the commit lands on main",                "push", "main", 1),
+    ("Dependabot branch push",                         "push", "dependabot/pip/api/x", 0),
+])
+def test_each_change_is_built_once(scenario, event, branch, expected_runs):
+    branches, has_pr, _ = ci_triggers()
+    fires = (event == "push" and branches is not None and branch in branches) or (event == "pull_request" and has_pr)
+    assert int(fires) == expected_runs, scenario
+
+
+def test_one_pull_request_update_starts_exactly_one_ci_run():
+    """The thing this change is for: pushing to a PR branch fires a push event AND a pull_request event."""
+    branches, has_pr, _ = ci_triggers()
+    runs = int(branches is not None and "docs/x" in branches) + int(has_pr)
+    assert runs == 1, f"{runs} CI runs per pull request update (expected exactly 1)"
+
+
+@pytest.mark.parametrize("doc", ["README.md", "CLAUDE.md"])
+def test_docs_describe_the_ci_triggers_accurately(doc):
+    text = (ROOT / doc).read_text()
+    stale = re.findall(r"every push and pull request|every push/PR|on every push(?! to)", text)
+    assert not stale, f"{doc} still claims CI runs on every push: {stale}"
+    assert "pull request" in text and "`main`" in text
+    assert "no CI" in text or "not built on their own" in text, \
+        f"{doc} should warn that a branch without a pull request gets no CI"
 
 
 def test_scheduled_workflow_runs_both_supply_chain_checks_daily():

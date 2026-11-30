@@ -235,14 +235,18 @@ GitHub Actions workflows in `.github/workflows/`:
 
 | Workflow | Runs | What |
 |---|---|---|
-| `ci.yml` | every push and pull request | `make check` on Python 3.11 and 3.12 (the API and frontend image versions): unit tests, `pip-audit`, image-pin check |
+| `ci.yml` | every pull request, and every push to `main` (after a merge) | `make check` on Python 3.11 and 3.12 (the API and frontend image versions): unit tests, `pip-audit`, image-pin check |
 | `supply-chain.yml` | daily 05:43 UTC, and by hand ("Run workflow") | `make audit` and `make images-check` as separate jobs |
 
 Why the scheduled run exists: new vulnerability advisories and upstream image rebuilds appear without any
 commit here. A red scheduled run means *look at this* (update the pin, see "Pinned images and dependencies").
-Because `make check` includes the audit, a newly published advisory can also turn a push build red.
+Because `make check` includes the audit, a newly published advisory can also turn a pull request or `main` build red.
 
 Notes:
+- Each change is built **once**: a pull request is checked by the `pull_request` run (it re-runs on every push to
+  the PR branch), and `main` by a `push` run after the merge. Pushes to other branches are not built on their own
+  (that used to run every check twice per pull request), so a branch with no pull request gets no CI: run
+  `make check` locally first.
 - CI needs no secrets and no running stack: it never reads `.env`, and the integration tests (which need the
   Docker stack) stay a local `make test-integration`.
 - The workflows are least-privilege (`contents: read`), run on a pinned runner image, and every action is pinned
@@ -291,7 +295,9 @@ Squash merge keeps one commit per pull request; merge commits and rebase merges 
 | `make check (Python 3.11)` | unit tests, `pip-audit`, image-pin check on the API's Python version |
 | `make check (Python 3.12)` | the same on the frontend's Python version |
 
-- The checks run on every pull request, **including documentation-only ones** (there is no path filtering).
+- The checks run when the pull request is opened and again on every push to its branch (once per change, from the
+  `pull_request` event), **including documentation-only ones**: there is no path filtering. After the merge they run
+  once more on `main`.
 - They must be green to merge. The branch does *not* have to be up to date with `main` first.
 - Container-image updates need more than CI: it does not start the containers. Run `make up && make test-all`
   on the branch before merging an image bump (this is what the Dependabot section above means).
