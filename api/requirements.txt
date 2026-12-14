@@ -8,16 +8,16 @@ argon2-cffi-bindings==26.2.0
 certifi==2026.11.20
 cffi==2.1.1
 click==8.5.1
-fastapi==0.165.0
+fastapi==0.165.2
 h11==0.16.0
-idna==3.20
+idna==3.21
 minio==7.2.20
-opentelemetry-api==1.45.2
+opentelemetry-api==1.46.1
 pycparser==3.12
-pycryptodome==4.6.0
+pycryptodome==4.7.0
 pycryptodomex==3.24.2
 pydantic==2.14.4
-pydantic-settings==2.16.3
+pydantic-settings==2.16.4
 pydantic_core==2.50.5
 python-dotenv==1.2.4
 python-multipart==0.0.34
@@ -27,4 +27,4 @@ starlette==1.10.0
 typing-inspection==0.4.5
 typing_extensions==4.16.0
 urllib3==2.8.0
-uvicorn==0.54.0
+uvicorn==0.55.0
